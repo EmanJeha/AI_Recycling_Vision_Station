@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Recycling Vision Station · MIS</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, "Segoe UI", Arial, sans-serif; background: #EEF3F9; color: #1E2A3A; }
+  header { background: #16325C; color: #fff; padding: 14px 24px; border-bottom: 5px solid #F28C28; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 26px; } header span { opacity: .85; }
+  main { display: grid; grid-template-columns: minmax(320px, 1fr) 440px; gap: 20px; padding: 20px; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .card { background: #fff; border-radius: 16px; padding: 16px 18px; border: 2px solid #D5DEEA; margin-bottom: 14px; }
+  h2 { margin: 0 0 10px; font-size: 19px; color: #16325C; }
+  h3 { margin: 12px 0 6px; font-size: 16px; color: #16325C; }
+  .stage { position: relative; background: #0E1A2C; border-radius: 16px; overflow: hidden; }
+  #view { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: none; }
+  .stage .hint { position: absolute; inset: 0; display: grid; place-items: center; color: #9fb3cc; text-align: center; padding: 30px; pointer-events: none; }
+  button, .filebtn { font: inherit; font-weight: 700; padding: 9px 14px; border: 0; border-radius: 999px; background: #0FA3B1; color: #fff; cursor: pointer; display: inline-block; }
+  button.sec, .filebtn.sec { background: #fff; color: #16325C; border: 2px solid #16325C; }
+  button.org { background: #F28C28; } button.red { background: #E5484D; } button.on { outline: 3px solid #16325C; outline-offset: 2px; }
+  button.sm { padding: 5px 10px; font-size: 13px; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  input[type=file] { display: none; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  .step { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-top: 2px solid #f0f3f8; }
+  .step:first-of-type { border-top: 0; }
+  .step .n { flex: none; width: 30px; height: 30px; border-radius: 9px; background: #D5DEEA; color: #fff; display: grid; place-items: center; font-weight: 800; }
+  .step.done .n { background: #2BB673; } .step.cur .n { background: #F28C28; }
+  .step b { display: block; } .step small { color: #55657A; }
+  .step > div { flex: 1; min-width: 0; }
+  label.f { font-weight: 700; font-size: 14px; color: #55657A; }
+  input[type=number], input[type=text], select { width: 80px; font: inherit; padding: 5px 8px; border-radius: 8px; border: 2px solid #D5DEEA; background: #fff; }
+  input[type=text] { width: 130px; } select { width: auto; }
+  input[type=range] { width: 100%; }
+  #status { margin: 10px 0 0; font-weight: 700; color: #55657A; }
+  .big { font-size: 30px; font-weight: 800; color: #16325C; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 8px 0; }
+  .stat { background: #F4F7FB; border-radius: 12px; padding: 8px 10px; }
+  .stat b { display: block; font-size: 20px; color: #16325C; } .stat span { font-size: 12px; color: #55657A; font-weight: 700; }
+  canvas.plot { width: 100%; height: auto; background: #fbfcfe; border-radius: 12px; border: 1px solid #E3E9F1; margin-top: 8px; }
+  .tbl { max-height: 220px; overflow: auto; font-size: 13px; margin-top: 8px; }
+  .tbl table { border-collapse: collapse; width: 100%; }
+  .tbl td, .tbl th { border-bottom: 1px solid #E3E9F1; padding: 3px 6px; text-align: right; }
+  .tbl th { position: sticky; top: 0; background: #fff; }
+  .tbl td:first-child, .tbl th:first-child { text-align: left; }
+  .note { font-size: 14px; color: #55657A; }
+  .sci { background: #FFF6EC; border: 2px solid #F8D4AE; border-radius: 12px; padding: 10px 12px; font-size: 14px; color: #6B4A22; margin-top: 10px; }
+  .swatch { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #ccc; display: inline-block; }
+  .pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #fff; }
+
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 800; background: #F4F7FB; color: #55657A; border: 2px solid #D5DEEA; }
+  .badge.ok { background: #E7F8EF; color: #1D7A4D; border-color: #9BDDBB; }
+  .big2 { font-size: 40px; font-weight: 800; color: #16325C; line-height: 1.1; }
+  textarea { width: 100%; font: 13px monospace; border-radius: 8px; border: 2px solid #D5DEEA; padding: 6px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .warn { background: #FDECEC; border: 2px solid #F5B5B7; border-radius: 12px; padding: 8px 12px; font-size: 14px; color: #8A1F23; margin-top: 8px; }
+  .ok-box { background: #E7F8EF; border: 2px solid #9BDDBB; border-radius: 12px; padding: 8px 12px; font-size: 14px; color: #1D5A3D; margin-top: 8px; }
+  .log { max-height: 140px; overflow: auto; font: 12px monospace; background: #0E1A2C; color: #B8F5C8; border-radius: 10px; padding: 8px; margin-top: 8px; white-space: pre-wrap; }
+  .cm td { text-align: center !important; }
+  .log:empty { display: none; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.5/dist/teachablemachine-image.min.js"></script>
+</head>
+<body>
+<header><h1>♻️ AI Recycling Vision Station</h1><span>Project 11 · Teachable Machine classifier + Arduino LEDs for paper, plastic and metal · MIS Science + Math + ICT</span></header>
+<main>
+  <section>
+    <div class="stage">
+      <canvas id="view" width="640" height="480"></canvas>
+      <div class="hint" id="hint">Load your Teachable Machine model (step 1),<br>then start the webcam. Point it at objects only — never at people.</div>
+    </div>
+    <video id="video" playsinline muted style="display:none"></video>
+    <p id="status">Step 1: paste your Teachable Machine model link, or load the three exported files.</p>
+    <div class="card" style="margin-top:14px">
+      <h2>🤖 Prediction</h2>
+      <div class="stats">
+        <div class="stat"><span>Accepted label</span><b id="label" class="big2">—</b></div>
+        <div class="stat"><span>Confidence</span><b id="conf" class="big2">—</b></div>
+        <div class="stat"><span>Sent to Arduino</span><b id="sent" class="big2">—</b></div>
+      </div>
+      <div id="probBars"></div>
+      <div class="note">The page only accepts a label when the top confidence is above the threshold for several frames in a row. Otherwise it says <b>Not sure</b> and switches all LEDs off.</div>
+    </div>
+    <div class="card">
+      <h2>🧪 Test: confusion matrix</h2>
+      <div class="row"><label class="f">Test set</label><select id="set"><option value="fam">Familiar items (like the training items, but not used in training)</option><option value="unf">Unfamiliar items (new shapes, colours, dirty, crushed…)</option></select></div>
+      <div class="row"><label class="f">True material</label><button class="sec" id="tP">📄 Paper</button><button class="sec" id="tL">🧴 Plastic</button><button class="sec" id="tM">🥫 Metal</button><span class="note">Press the true material while the item is in front of the camera: the current prediction is recorded.</span></div>
+      <div class="grid2">
+        <div><h3>Familiar items</h3><div class="tbl cm" id="cmFam"></div><div class="note" id="accFam"></div></div>
+        <div><h3>Unfamiliar items</h3><div class="tbl cm" id="cmUnf"></div><div class="note" id="accUnf"></div></div>
+      </div>
+      <canvas class="plot" id="errPlot" width="900" height="300"></canvas>
+      <div class="row"><button class="sec" id="csvBtn" disabled>⬇ Test results (CSV)</button><button class="sec sm" id="undoBtn">Delete last test</button><button class="sec sm" id="demoBtn">Load demo test data</button><button class="sec sm" id="clrBtn">Clear</button></div>
+    </div>
+  </section>
+  <section>
+    <div class="card">
+      <h2>🎬 Steps</h2>
+      <div class="step cur" id="s1"><span class="n">1</span><div><b>Load your trained model</b><small>Teachable Machine → Export model → Upload (shareable link), or Download (3 files).</small>
+        <input type="text" id="url" placeholder="https://teachablemachine.withgoogle.com/models/XXXXXXX/" style="width:100%;margin-top:6px">
+        <div class="row"><button id="loadBtn">⬇ Load from link</button><label class="filebtn sec">📂 model.json + weights.bin + metadata.json<input type="file" id="files" multiple accept=".json,.bin"></label></div>
+        <div class="note" id="modelOut">No model loaded.</div></div></div>
+      <div class="step" id="s2"><span class="n">2</span><div><b>Match classes to LEDs</b><small>Paper → P, Plastic → L, Metal → M. Any other class (e.g. “Nothing”) → no LED.</small>
+        <div id="mapBox" class="note">Load a model first.</div></div></div>
+      <div class="step" id="s3"><span class="n">3</span><div><b>Start the camera</b><small>Same place, background and light as when you trained.</small>
+        <div class="row" style="margin-top:6px"><button class="sec" id="camBtn">📷 Webcam</button><label class="f"><input type="checkbox" id="flip" checked> mirror</label></div>
+        <div class="row"><label class="f">Confidence threshold</label><input type="range" id="thr" min="50" max="99" value="80" style="width:160px"><b id="thrOut">80 %</b></div>
+        <div class="row"><label class="f">Stable for</label><input type="number" id="stab" value="3" min="1" max="20" style="width:60px"><label class="f">frames</label></div></div></div>
+      <div class="step" id="s4"><span class="n">4</span><div><b>Connect the Arduino</b><small>Upload recycling_leds.ino. Close the Serial Monitor.</small>
+        <div class="row" style="margin-top:6px"><button id="conBtn">🔌 Connect</button><span class="badge" id="serState">○ not connected</span></div>
+        <div class="row"><span class="note">Test LEDs:</span><button class="sec sm" id="mP">P</button><button class="sec sm" id="mL">L</button><button class="sec sm" id="mM">M</button><button class="sec sm" id="mN">off</button></div></div></div>
+    </div>
+    <div class="card">
+      <h2>📋 Dataset and privacy</h2>
+      <div class="note">
+        <b>Collecting images:</b> 3 classes (Paper, Plastic, Metal) plus an optional “Nothing” class (empty background). 40–80 webcam images per class, from <b>at least 6 different clean items</b> per class, turned to different angles and distances. Keep 2–3 items of each material <b>out of training</b> for the familiar test, and collect new “unfamiliar” items (crushed can, coloured plastic, glossy paper) for the second test.<br><br>
+        <b>Privacy:</b> point the camera at the objects only — no faces, hands as little as possible, no name tags, uniforms or classroom scenes. Teachable Machine trains in your browser; a shareable link uploads only the <b>trained model</b>, not your images. This page processes every camera frame on your laptop and never saves or sends pictures.
+      </div>
+      <div class="sci"><b>Scientific note:</b> show “Not sure” when confidence is low. A demo classifier only knows the kinds of items it was trained on — do <b>not</b> assume it works on every object. Compare the error rate on familiar and unfamiliar items.</div>
+    </div>
+  </section>
+</main>
+
+<script>
+// ===== MIS computer-vision toolkit (shared by the Science + ICT projects) =====
+const $ = (id) => document.getElementById(id);
+const video = $('video'), view = $('view'), ctx = view ? view.getContext('2d', { willReadFrequently: true }) : null;
+const SRC = { loaded: false, live: false, stream: null, busy: false };
+const status = (t) => $('status').innerHTML = t;
+const fps = () => Math.max(1, +$('fps').value || 30);
+const setStep = (n, total) => { for (let k = 1; k <= total; k++) { const e = $('s' + k); if (e) e.className = 'step ' + (k < n ? 'done' : k === n ? 'cur' : ''); } };
+const mean = (a) => a.length ? a.reduce((s, v) => s + v, 0) / a.length : NaN;
+const sd = (a) => { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / (a.length - 1)); };
+const fmt = (v, d = 2) => (v === null || v === undefined || !isFinite(v)) ? '—' : (+v).toFixed(d);
+let overlay = () => {};            // each project draws its own marks on top of the frame
+let onLiveFrame = null;            // called for every webcam frame while live
+
+// ---------- video frames ----------
+function seekTo(t) {
+  // wait until the browser has really shown the new frame, not just finished seeking
+  return new Promise((res) => {
+    let ok = false; const finish = () => { if (!ok) { ok = true; res(); } };
+    if ('requestVideoFrameCallback' in video) video.requestVideoFrameCallback(() => finish());
+    const done = () => { video.removeEventListener('seeked', done); setTimeout(finish, 'requestVideoFrameCallback' in video ? 250 : 60); };
+    video.addEventListener('seeked', done); video.currentTime = Math.max(0, Math.min(video.duration - 0.0005, t));
+  });
+}
+const frameIdx = () => Math.round(video.currentTime * fps() - 0.5);
+const lastFrame = () => Math.floor(video.duration * fps()) - 1;
+const curT = () => SRC.live ? performance.now() / 1000 : video.currentTime;
+async function gotoFrame(i) { await seekTo((Math.max(0, i) + 0.5) / fps()); render(); }
+function grab() { ctx.drawImage(video, 0, 0, view.width, view.height); }
+function render() {
+  if (!SRC.loaded) return;
+  grab(); overlay();
+  const tl = $('tlabel'), sk = $('seek');
+  if (!SRC.live) { if (tl) tl.textContent = `t = ${video.currentTime.toFixed(3)} s`; if (sk) sk.value = Math.round(video.currentTime / (video.duration || 1) * 1000); }
+  else if (tl) tl.textContent = '● LIVE camera';
+}
+function fitView(w, h) { const s = Math.min(1, 960 / w); view.width = Math.round(w * s); view.height = Math.round(h * s); }
+function frameControls(on) { ['prev', 'next', 'seek'].forEach((k) => { if ($(k)) $(k).disabled = !on; }); }
+function loadSrc(src, f, ready) {
+  stopCam(); video.srcObject = null; video.src = src; if (f) $('fps').value = f;
+  video.onloadeddata = async () => {
+    fitView(video.videoWidth, video.videoHeight); SRC.loaded = true; SRC.live = false; $('hint').style.display = 'none';
+    frameControls(true); await gotoFrame(0); ready && ready();
+  };
+  video.onerror = () => status('⚠️ This video could not be opened. Try an MP4 file.');
+}
+function loadSample(file, f, ready) {
+  status('Loading the sample video…');
+  fetch(file).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => loadSrc(URL.createObjectURL(b), f, ready))
+    .catch(() => status(`⚠️ ${file} was not found. Upload it next to index.html.`));
+}
+async function startCam(ready) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { status('⚠️ This browser cannot use the camera. Open the page in Chrome or Edge over https (GitHub Pages).'); return; }
+  try {
+    stopCam();
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    SRC.stream = stream; video.removeAttribute('src'); video.srcObject = stream; await video.play();
+    fitView(video.videoWidth || 640, video.videoHeight || 480); SRC.loaded = true; SRC.live = true; $('hint').style.display = 'none'; frameControls(false);
+    const loop = () => { if (!SRC.live) return; grab(); if (onLiveFrame) onLiveFrame(performance.now() / 1000); render(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop); ready && ready();
+  } catch (e) {
+    const m = { NotAllowedError: 'Camera permission was blocked. Click the camera icon in the address bar and choose Allow, then try again.',
+      NotFoundError: 'No camera was found. Plug in a webcam or use a video file.', NotReadableError: 'The camera is being used by another app (Teams, Zoom…). Close it and try again.' };
+    status('⚠️ ' + (m[e.name] || ('Camera error: ' + e.message)));
+  }
+}
+function stopCam() { if (SRC.stream) { SRC.stream.getTracks().forEach((t) => t.stop()); SRC.stream = null; } SRC.live = false; }
+function wireSource(ready) {
+  $('file').onchange = (e) => { const f = e.target.files[0]; if (f) loadSrc(URL.createObjectURL(f), null, ready); };
+  if ($('camBtn')) $('camBtn').onclick = () => startCam(ready);
+  $('prev').onclick = () => gotoFrame(frameIdx() - 1);
+  $('next').onclick = () => gotoFrame(frameIdx() + 1);
+  $('seek').oninput = (e) => seekTo(e.target.value / 1000 * video.duration).then(render);
+}
+
+// ---------- mouse on the video ----------
+const toPx = (ev) => { const r = view.getBoundingClientRect(); return [(ev.clientX - r.left) * view.width / r.width, (ev.clientY - r.top) * view.height / r.height]; };
+function avgColor(x, y, r = 3) {
+  const d = ctx.getImageData(Math.round(x) - r, Math.round(y) - r, 2 * r + 1, 2 * r + 1).data; let R = 0, G = 0, B = 0;
+  for (let i = 0; i < d.length; i += 4) { R += d[i]; G += d[i + 1]; B += d[i + 2]; }
+  const n = d.length / 4; return [R / n, G / n, B / n];
+}
+const rgb = (c) => `rgb(${c.map(Math.round).join(',')})`;
+
+// ---------- computer vision: find a coloured marker (centroid of matching pixels) ----------
+function findColor(col, tol, near, R = 80, img = null) {
+  const W = view.width, H = view.height; img = img || ctx.getImageData(0, 0, W, H).data;
+  const x0 = near ? Math.max(0, near[0] - R) : 0, x1 = near ? Math.min(W, near[0] + R) : W, y0 = near ? Math.max(0, near[1] - R) : 0, y1 = near ? Math.min(H, near[1] + R) : H;
+  let sx = 0, sy = 0, n = 0; const t2 = tol * tol;
+  for (let y = Math.floor(y0); y < y1; y++) for (let x = Math.floor(x0); x < x1; x++) {
+    const i = (y * W + x) * 4, dr = img[i] - col[0], dg = img[i + 1] - col[1], db = img[i + 2] - col[2];
+    if (dr * dr + dg * dg + db * db < t2) { sx += x; sy += y; n++; }
+  }
+  if (n < 6) return null;
+  const cx = sx / n, cy = sy / n;
+  if (cx < 8 || cy < 8 || cx > W - 8 || cy > H - 8) return null;   // marker half out of the picture
+  return [cx, cy, n];
+}
+
+// ---------- maths ----------
+function fitLine(xs, ys) {
+  const n = xs.length, mx = mean(xs), my = mean(ys); let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my) ** 2; }
+  const m = sxx ? sxy / sxx : 0; return { m, b: my - m * mx, r2: (sxx && syy) ? (sxy * sxy) / (sxx * syy) : 0 };
+}
+
+// ---------- charts ----------
+// series: [{ pts: [[x, y], ...] (y may be null = gap), color, line, dots, width, dash }]
+function drawChart(c, o) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, L = 78, Bm = 52, T = 46, Rm = 18;
+  g.clearRect(0, 0, W, H); g.font = 'bold 20px Inter, Arial'; g.fillStyle = '#55657A';
+  const all = o.series.flatMap((s) => s.pts.filter((p) => p[1] !== null && isFinite(p[1])));
+  (o.hlines || []).forEach((h) => all.push([NaN, h.y]));
+  if (!all.length) { g.fillText('No data yet', W / 2 - 60, H / 2); return; }
+  let xmin = o.xmin ?? Math.min(...all.map((p) => p[0]).filter(isFinite)), xmax = o.xmax ?? Math.max(...all.map((p) => p[0]).filter(isFinite));
+  let ymin = o.ymin ?? Math.min(...all.map((p) => p[1])), ymax = o.ymax ?? Math.max(...all.map((p) => p[1]));
+  if (o.zeroY !== false) { ymin = Math.min(0, ymin); ymax = Math.max(0, ymax); }
+  if (xmax === xmin) xmax = xmin + 1; if (ymax === ymin) ymax = ymin + 1;
+  const pad = (ymax - ymin) * 0.08; if (o.ymax === undefined) ymax += pad; if (o.ymin === undefined && ymin < 0) ymin -= pad;
+  const X = (x) => L + (x - xmin) / (xmax - xmin) * (W - L - Rm), Y = (y) => H - Bm - (y - ymin) / (ymax - ymin) * (H - Bm - T);
+  g.strokeStyle = '#DCE3EC'; g.lineWidth = 1;
+  for (let k = 0; k <= 5; k++) {
+    const v = ymin + (ymax - ymin) * k / 5; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - Rm, Y(v)); g.stroke();
+    g.fillText(Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(Math.abs(ymax - ymin) < 5 ? 2 : 1), 6, Y(v) + 7);
+    const x = xmin + (xmax - xmin) * k / 5; g.fillText(Math.abs(xmax - xmin) < 5 ? x.toFixed(2) : x.toFixed(1), X(x) - 20, H - Bm + 28);
+  }
+  if (ymin < 0) { g.strokeStyle = '#9AA8BA'; g.beginPath(); g.moveTo(L, Y(0)); g.lineTo(W - Rm, Y(0)); g.stroke(); }
+  g.fillText(o.xlab || '', W - 16 - g.measureText(o.xlab || '').width, H - 4);
+  g.fillText(o.ylab || '', 6, 24);
+  (o.hlines || []).forEach((h) => { g.strokeStyle = h.color || '#E5484D'; g.setLineDash([10, 8]); g.lineWidth = 2; g.beginPath(); g.moveTo(L, Y(h.y)); g.lineTo(W - Rm, Y(h.y)); g.stroke(); g.setLineDash([]); if (h.label) { g.fillStyle = h.color || '#E5484D'; g.fillText(h.label, h.left ? L + 8 : W - Rm - g.measureText(h.label).width - 4, Y(h.y) - 8); } });
+  (o.vlines || []).forEach((v) => { g.strokeStyle = v.color || '#2BB673'; g.lineWidth = 3; g.beginPath(); g.moveTo(X(v.x), T); g.lineTo(X(v.x), H - Bm); g.stroke(); if (v.label) { g.fillStyle = v.color || '#2BB673'; g.fillText(v.label, X(v.x) + 6, T + 22); } });
+  o.series.forEach((s) => {
+    g.strokeStyle = s.color; g.fillStyle = s.color; g.lineWidth = s.width || 3; g.setLineDash(s.dash || []);
+    if (s.line) { g.beginPath(); let pen = false; s.pts.forEach(([x, y]) => { if (y === null || !isFinite(y)) { pen = false; return; } pen ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)); pen = true; }); g.stroke(); }
+    g.setLineDash([]);
+    if (s.dots) s.pts.forEach(([x, y]) => { if (y === null || !isFinite(y)) return; g.beginPath(); g.arc(X(x), Y(y), s.r || 4, 0, 7); g.fill(); });
+  });
+  if (o.legend) { let lx = Math.max(L + 10, 20 + g.measureText(o.ylab || '').width + 30); o.legend.forEach(([txt, col]) => { g.fillStyle = col; g.fillRect(lx, 8, 16, 16); g.fillStyle = '#334155'; g.fillText(txt, lx + 22, 23); lx += 34 + g.measureText(txt).width; }); }
+}
+// bar chart with optional error bars: bars [{label, value, err, color}]
+function drawBars(c, bars, ylab) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, L = 78, Bm = 52, T = 46, Rm = 18;
+  g.clearRect(0, 0, W, H); g.font = 'bold 22px Inter, Arial'; g.fillStyle = '#55657A';
+  if (!bars.length) { g.fillText('Save trials to compare them here', W / 2 - 150, H / 2); return; }
+  const ymax = Math.max(...bars.map((b) => b.value + (b.err || 0))) * 1.15 || 1, Y = (v) => H - Bm - v / ymax * (H - Bm - T);
+  g.strokeStyle = '#DCE3EC'; for (let k = 0; k <= 5; k++) { const v = ymax * k / 5; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - Rm, Y(v)); g.stroke(); g.fillText(v.toFixed(ymax < 5 ? 2 : 1), 6, Y(v) + 7); }
+  g.fillText(ylab, 6, 26);
+  const bw = (W - L - Rm) / bars.length;
+  bars.forEach((b, i) => {
+    const x = L + i * bw + bw * 0.2, w = bw * 0.6; g.fillStyle = b.color || '#0FA3B1'; g.fillRect(x, Y(b.value), w, Y(0) - Y(b.value));
+    if (b.err) { g.strokeStyle = '#16325C'; g.lineWidth = 3; const cx = x + w / 2; g.beginPath(); g.moveTo(cx, Y(b.value - b.err)); g.lineTo(cx, Y(b.value + b.err)); g.moveTo(cx - 12, Y(b.value + b.err)); g.lineTo(cx + 12, Y(b.value + b.err)); g.moveTo(cx - 12, Y(b.value - b.err)); g.lineTo(cx + 12, Y(b.value - b.err)); g.stroke(); }
+    g.fillStyle = '#16325C'; g.fillText(b.value.toFixed(2), x + w / 2 - 22, Y(b.value + (b.err || 0)) - 8);
+    g.fillStyle = '#55657A'; g.fillText(b.label, x + w / 2 - g.measureText(b.label).width / 2, H - Bm + 28);
+  });
+}
+function table(el, head, rows) { $(el).innerHTML = `<table><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) => `<tr>${r.map((v) => `<td>${v}</td>`).join('')}</tr>`).join('')}</table>`; }
+function downloadCSV(name, head, rows) {
+  const csv = [head.join(','), ...rows.map((r) => r.map((v) => (v === null || v === undefined || (typeof v === 'number' && !isFinite(v))) ? '' : (typeof v === 'string' && v.includes(',') ? `"${v}"` : v)).join(','))].join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = name; a.click();
+}
+// grouped bar chart: cats = ['T1', 'T2'...], groups = [{ name, color, values: [...] (null = none), errs: [...] }]
+function drawGroupBars(c, cats, groups, ylab) {
+  const g = c.getContext('2d'), W = c.width, H = c.height, L = 78, Bm = 52, T = 46, Rm = 18;
+  g.clearRect(0, 0, W, H); g.font = 'bold 20px Inter, Arial'; g.fillStyle = '#55657A';
+  const vals = groups.flatMap((s) => s.values.map((v, i) => v === null || !isFinite(v) ? null : v + ((s.errs && s.errs[i]) || 0)).filter((v) => v !== null));
+  if (!vals.length) { g.fillText('Save results to compare them here', W / 2 - 160, H / 2); return; }
+  const ymax = Math.max(...vals) * 1.15 || 1, Y = (v) => H - Bm - v / ymax * (H - Bm - T);
+  g.strokeStyle = '#DCE3EC'; g.lineWidth = 1; for (let k = 0; k <= 5; k++) { const v = ymax * k / 5; g.beginPath(); g.moveTo(L, Y(v)); g.lineTo(W - Rm, Y(v)); g.stroke(); g.fillText(v.toFixed(ymax < 5 ? 2 : ymax < 50 ? 1 : 0), 6, Y(v) + 7); }
+  g.fillText(ylab, 6, 24);
+  let lx = Math.max(L + 10, 30 + g.measureText(ylab).width); groups.forEach((s) => { g.fillStyle = s.color; g.fillRect(lx, 8, 16, 16); g.fillStyle = '#334155'; g.fillText(s.name, lx + 22, 23); lx += 40 + g.measureText(s.name).width; });
+  const cw = (W - L - Rm) / cats.length, bw = cw * 0.8 / groups.length;
+  cats.forEach((cat, i) => {
+    groups.forEach((s, j) => {
+      const v = s.values[i]; if (v === null || v === undefined || !isFinite(v)) return; const x = L + i * cw + cw * 0.1 + j * bw;
+      g.fillStyle = s.color; g.fillRect(x + 2, Y(v), bw - 4, Y(0) - Y(v));
+      const e = s.errs && s.errs[i]; if (e) { const cx = x + bw / 2; g.strokeStyle = '#16325C'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx, Y(v - e)); g.lineTo(cx, Y(v + e)); g.moveTo(cx - 6, Y(v + e)); g.lineTo(cx + 6, Y(v + e)); g.moveTo(cx - 6, Y(v - e)); g.lineTo(cx + 6, Y(v - e)); g.stroke(); }
+    });
+    g.fillStyle = '#55657A'; g.fillText(cat, L + i * cw + cw / 2 - g.measureText(cat).width / 2, H - Bm + 28);
+  });
+}
+const PALETTE = ['#0FA3B1', '#7B5CD6', '#F28C28', '#E5484D', '#2BB673', '#16325C', '#D6409F', '#8D6E3F', '#3E63DD', '#9AA8BA'];
+
+// ===== Web Serial: USB link between this page and the Arduino (Chrome / Edge only) =====
+const SER = { port: null, reader: null, writer: null, on: false, onLine: null, lastRx: 0, buf: '' };
+function serState(txt, ok) { const e = $('serState'); if (e) { e.textContent = txt; e.className = 'badge ' + (ok ? 'ok' : ''); } }
+async function serialConnect(onLine, baud = 115200) {
+  if (!('serial' in navigator)) { status('⚠️ Web Serial is not available. Open the page in Chrome or Edge on a laptop (over https or GitHub Pages). You can still use the sample data or manual mode.'); return false; }
+  try {
+    await serialDisconnect();
+    SER.port = await navigator.serial.requestPort();
+    await SER.port.open({ baudRate: baud });
+    SER.writer = SER.port.writable.getWriter(); SER.on = true; SER.onLine = onLine; SER.buf = '';
+    serState('● Arduino connected', true);
+    readLoop();
+    return true;
+  } catch (e) {
+    const m = { NotFoundError: 'No port was chosen.', InvalidStateError: 'The port is already open in another tab or in the Arduino Serial Monitor. Close it and try again.', NetworkError: 'The port could not be opened. Close the Arduino Serial Monitor and try again.' };
+    status('⚠️ ' + (m[e.name] || ('Serial error: ' + e.message))); serState('○ not connected'); return false;
+  }
+}
+async function readLoop() {
+  const dec = new TextDecoder();
+  while (SER.on && SER.port && SER.port.readable) {
+    SER.reader = SER.port.readable.getReader();
+    try {
+      for (;;) {
+        const { value, done } = await SER.reader.read(); if (done) break;
+        SER.buf += dec.decode(value, { stream: true }); SER.lastRx = performance.now();
+        let k; while ((k = SER.buf.indexOf('\n')) >= 0) { const line = SER.buf.slice(0, k).trim(); SER.buf = SER.buf.slice(k + 1); if (line && SER.onLine) { try { SER.onLine(line, performance.now() / 1000); } catch (err) { console.error(err); } } }
+      }
+    } catch (e) { if (SER.on) { status('⚠️ The Arduino was disconnected (USB cable unplugged?). Reconnect and press Connect again.'); serState('○ disconnected'); SER.on = false; } }
+    finally { try { SER.reader.releaseLock(); } catch (e) {} }
+  }
+}
+async function serialSend(txt) {
+  if (!SER.on || !SER.writer) return false;
+  try { await SER.writer.write(new TextEncoder().encode(txt)); return true; } catch (e) { status('⚠️ Could not send to the Arduino: ' + e.message); return false; }
+}
+async function serialDisconnect() {
+  SER.on = false;
+  try { if (SER.reader) await SER.reader.cancel(); } catch (e) {}
+  try { if (SER.writer) SER.writer.releaseLock(); } catch (e) {}
+  try { if (SER.port) await SER.port.close(); } catch (e) {}
+  SER.port = SER.reader = SER.writer = null; serState('○ not connected');
+}
+// read a CSV file chosen by the user -> array of rows (numbers where possible)
+function readCSVFile(file, cb) { const r = new FileReader(); r.onload = () => cb(parseCSV(r.result)); r.readAsText(file); }
+function parseCSV(txt) {
+  return txt.replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+    .map((l) => l.split(/[,;\t]/).map((v) => { const n = Number(v.trim()); return v.trim() !== '' && isFinite(n) ? n : v.trim(); }));
+}
+function fetchText(file) { return fetch(file).then((r) => { if (!r.ok) throw new Error(file); return r.text(); }); }
+
+// ===== Project 11 · AI Recycling Vision Station =====
+const STEPS = 4, NAME = { P: 'Paper', L: 'Plastic', M: 'Metal', N: 'Not sure' }, LCOL = { P: '#0FA3B1', L: '#7B5CD6', M: '#F28C28', N: '#9AA8BA' };
+let model = null, labels = [], map = {}, hist = [], accepted = 'N', lastSend = 0, busy = false, lastPred = null, tests = [];
+
+// ---------- model ----------
+function libOK() { if (typeof tmImage === 'undefined') { status('⚠️ The Teachable Machine library did not load. This page needs the internet the first time (it loads TensorFlow.js from jsdelivr.net).'); return false; } return true; }
+function useModel(m, src) {
+  model = m; labels = m.getClassLabels(); map = {};
+  labels.forEach((l) => { const s = l.toLowerCase(); map[l] = s.includes('paper') || s.includes('card') ? 'P' : s.includes('plastic') || s.includes('bottle') ? 'L' : s.includes('metal') || s.includes('can') || s.includes('alu') || s.includes('tin') ? 'M' : '-'; });
+  $('mapBox').innerHTML = labels.map((l, i) => `<div class="row"><b style="min-width:110px">${l.replace(/</g, '&lt;')}</b><select data-i="${i}">${['P', 'L', 'M', '-'].map((k) => `<option value="${k}" ${map[l] === k ? 'selected' : ''}>${k === '-' ? '— no LED' : k + ' = ' + NAME[k]}</option>`).join('')}</select></div>`).join('');
+  $('mapBox').querySelectorAll('select').forEach((s) => s.onchange = () => { map[labels[+s.dataset.i]] = s.value; });
+  $('modelOut').innerHTML = `✅ Model loaded from ${src}: <strong>${labels.length} classes</strong> (${labels.join(', ')}).`;
+  setStep(SRC.live ? 4 : 3, STEPS); status('✅ Model loaded. Check the class → LED matching, then start the webcam.');
+}
+$('loadBtn').onclick = async () => {
+  if (!libOK()) return; let u = $('url').value.trim(); if (!u) { status('⚠️ Paste the model link from Teachable Machine (Export model → Upload my model → copy the link).'); return; } if (!u.endsWith('/')) u += '/';
+  status('Loading the model…'); try { useModel(await tmImage.load(u + 'model.json', u + 'metadata.json'), 'the link'); } catch (e) { status('⚠️ The model could not be loaded. Check the link (it must end with /models/…/) and the internet connection. ' + e.message); }
+};
+$('files').onchange = async (e) => {
+  if (!libOK()) return; const fs = [...e.target.files], f = (n) => fs.find((x) => x.name.endsWith(n));
+  const mj = fs.find((x) => x.name === 'model.json') || f('model.json'), w = f('.bin'), md = f('metadata.json');
+  if (!mj || !w || !md) { status('⚠️ Choose all three files together: model.json, weights.bin and metadata.json (hold Ctrl to select several).'); return; }
+  try { useModel(await tmImage.loadFromFiles(mj, w, md), 'files'); } catch (err) { status('⚠️ The files could not be loaded: ' + err.message); }
+  e.target.value = '';
+};
+
+// ---------- camera and prediction ----------
+$('camBtn').onclick = () => startCam(() => { setStep(model ? 4 : 1, STEPS); status(model ? 'Camera on. Hold one item in front of the camera.' : 'Camera on. Now load a model (step 1).'); });
+$('thr').oninput = () => $('thrOut').textContent = $('thr').value + ' %';
+onLiveFrame = async () => {
+  if (!model || busy) return; busy = true;
+  try { const preds = await model.predict(view, $('flip').checked); handle(preds); } catch (e) { console.error(e); }
+  busy = false;
+};
+function handle(preds) {
+  const top = preds.reduce((a, b) => b.probability > a.probability ? b : a), thr = +$('thr').value / 100, k = map[top.className];
+  const cand = top.probability >= thr && k && k !== '-' ? k : 'N';
+  hist.push(cand); hist = hist.slice(-Math.max(1, +$('stab').value));
+  if (hist.length >= +$('stab').value && hist.every((h) => h === cand)) accepted = cand;
+  lastPred = { top: top.className, p: top.probability, acc: accepted };
+  $('label').textContent = NAME[accepted]; $('label').style.color = LCOL[accepted]; $('conf').textContent = `${(top.probability * 100).toFixed(0)} %`;
+  $('probBars').innerHTML = preds.map((q) => `<div class="row" style="margin-top:4px"><b style="min-width:110px">${q.className.replace(/</g, '&lt;')}</b><div style="flex:1;background:#EEF3F9;border-radius:8px;height:18px"><div style="width:${(q.probability * 100).toFixed(1)}%;height:18px;border-radius:8px;background:${LCOL[map[q.className]] || '#9AA8BA'}"></div></div><span style="min-width:50px;text-align:right">${(q.probability * 100).toFixed(0)}%</span></div>`).join('');
+  const now = performance.now(); if (accepted !== $('sent').dataset.v || now - lastSend > 2000) { sendLetter(accepted); }
+}
+async function sendLetter(c) { lastSend = performance.now(); $('sent').dataset.v = c; const ok = await serialSend(c); $('sent').textContent = ok ? c : '(not connected)'; }
+overlay = () => { if (!lastPred || !SRC.live) return; ctx.fillStyle = 'rgba(14,26,44,.75)'; ctx.fillRect(0, view.height - 54, view.width, 54); ctx.fillStyle = LCOL[accepted]; ctx.font = 'bold 30px Inter, Arial'; ctx.fillText(`${NAME[accepted]}  ·  ${lastPred.top} ${(lastPred.p * 100).toFixed(0)} %`, 16, view.height - 16); };
+
+// ---------- Arduino ----------
+$('conBtn').onclick = () => serialConnect((l) => { if (l.startsWith('# READY')) status('✅ Arduino ready: the three LEDs flashed once.'); });
+['P', 'L', 'M', 'N'].forEach((k) => $('m' + k).onclick = () => sendLetter(k));
+
+// ---------- testing ----------
+['P', 'L', 'M'].forEach((k) => $('t' + k).onclick = () => {
+  if (!lastPred) { status('⚠️ Load a model and start the camera first (or press “Load demo test data”).'); return; }
+  tests.push({ set: $('set').value, truth: k, pred: accepted, top: lastPred.top, conf: lastPred.p, demo: false }); showTests();
+  status(`Recorded: true ${NAME[k]} → predicted ${NAME[accepted]} (${(lastPred.p * 100).toFixed(0)} %). ${accepted === k ? '✅ correct' : accepted === 'N' ? '❔ not sure' : '❌ wrong'}`);
+});
+$('undoBtn').onclick = () => { tests.pop(); showTests(); };
+$('clrBtn').onclick = () => { if (confirm('Delete all test results?')) { tests = []; showTests(); } };
+$('demoBtn').onclick = () => {
+  tests = tests.filter((t) => !t.demo); const R = (fam) => { const r = Math.random(); return fam ? (r < 0.86 ? 'ok' : r < 0.94 ? 'N' : 'bad') : (r < 0.55 ? 'ok' : r < 0.8 ? 'N' : 'bad'); };
+  ['fam', 'unf'].forEach((set) => ['P', 'L', 'M'].forEach((k) => { for (let i = 0; i < 10; i++) { const o = R(set === 'fam'), wrong = ['P', 'L', 'M'].filter((x) => x !== k)[i % 2]; tests.push({ set, truth: k, pred: o === 'ok' ? k : o === 'N' ? 'N' : wrong, top: '(demo)', conf: o === 'ok' ? 0.85 + Math.random() * 0.14 : 0.5 + Math.random() * 0.3, demo: true }); } }));
+  showTests(); status('Demo test data loaded (DEMONSTRATION values, not real measurements).');
+};
+function matrix(set) {
+  const T = tests.filter((t) => t.set === set), rows = ['P', 'L', 'M'].map((k) => [`<b>${NAME[k]}</b>`, ...['P', 'L', 'M', 'N'].map((p) => { const n = T.filter((t) => t.truth === k && t.pred === p).length; return p === k && n ? `<b style="color:#1D7A4D">${n}</b>` : n; })]);
+  table(set === 'fam' ? 'cmFam' : 'cmUnf', ['true ↓ / predicted →', 'Paper', 'Plastic', 'Metal', 'Not sure'], rows);
+  const n = T.length, c = T.filter((t) => t.pred === t.truth).length, u = T.filter((t) => t.pred === 'N').length, w = n - c - u;
+  $(set === 'fam' ? 'accFam' : 'accUnf').innerHTML = n ? `n = ${n} · <b>accuracy ${fmt(100 * c / n, 0)} %</b> · wrong ${fmt(100 * w / n, 0)} % · not sure ${fmt(100 * u / n, 0)} %` : 'No tests yet.';
+  return n ? { c: 100 * c / n, w: 100 * w / n, u: 100 * u / n, n } : null;
+}
+function showTests() {
+  const f = matrix('fam'), u = matrix('unf');
+  drawGroupBars($('errPlot'), ['correct', 'wrong (confident)', 'not sure'], [{ name: `familiar (n=${f ? f.n : 0})`, color: '#0FA3B1', values: f ? [f.c, f.w, f.u] : [null, null, null] }, { name: `unfamiliar (n=${u ? u.n : 0})`, color: '#F28C28', values: u ? [u.c, u.w, u.u] : [null, null, null] }], '% of test items');
+  $('csvBtn').disabled = !tests.length;
+}
+$('csvBtn').onclick = () => downloadCSV('recycling_tests.csv', ['test', 'set', 'true_material', 'accepted_prediction', 'top_class', 'top_confidence', 'threshold_pct', 'result', 'demo'],
+  tests.map((t, i) => [i + 1, t.set === 'fam' ? 'familiar' : 'unfamiliar', NAME[t.truth], NAME[t.pred], t.top, t.conf.toFixed(3), $('thr').value, t.pred === t.truth ? 'correct' : t.pred === 'N' ? 'not sure' : 'wrong', t.demo ? 'DEMO' : '']));
+showTests();
+
+</script>
+</body>
+</html>
